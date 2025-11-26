@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Binomial → Normal – Lernspiel</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f4f4f4;
+        margin: 0;
+        padding: 20px;
+    }
+    h1 { text-align: center; }
+    .sliderbox {
+        background: white; padding: 15px; margin: 20px auto;
+        border-radius: 10px; width: 900px;
+        box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    }
+    canvas { background: white; border: 1px solid #ccc; }
+    .valuebox { font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>🎮 Übergang Binomial → Normalverteilung</h1>
+<p style="text-align:center;">Interaktive Simulation nach den Prinzipien des Lambacher Schweizer</p>
+
+<div class="sliderbox">
+    <label>Stichprobengröße n: <span id="nVal" class="valuebox">30</span></label><br>
+    <input type="range" min="5" max="200" value="30" id="nSlider">
+
+    <br><br>
+    <label>Trefferwahrscheinlichkeit p: <span id="pVal" class="valuebox">0.5</span></label><br>
+    <input type="range" min="0.05" max="0.95" step="0.01" value="0.5" id="pSlider">
+
+    <br><br>
+    <label>Sigma für Normalverteilung σ: <span id="sigmaVal" class="valuebox">5</span></label><br>
+    <input type="range" min="1" max="20" value="5" id="sigmaSlider">
+</div>
+
+<canvas id="canvas" width="900" height="400"></canvas>
+
+<script>
+// Canvas initialisieren
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+// HTML Steuerelemente
+const nSlider = document.getElementById("nSlider");
+const pSlider = document.getElementById("pSlider");
+const sigmaSlider = document.getElementById("sigmaSlider");
+const nVal = document.getElementById("nVal");
+const pVal = document.getElementById("pVal");
+const sigmaVal = document.getElementById("sigmaVal");
+
+// Binomialkoeffizient
+function binom(n, k) {
+    if (k < 0 || k > n) return 0;
+    let coeff = 1;
+    for (let i = 1; i <= k; i++) {
+        coeff *= (n - (k - i));
+        coeff /= i;
+    }
+    return coeff;
+}
+
+// Binomial-PMF
+function binomialPMF(n, p) {
+    let data = [];
+    for (let k = 0; k <= n; k++) {
+        let prob = binom(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k);
+        data.push(prob);
+    }
+    return data;
+}
+
+// Normaldichte (Lambacher Schweizer)
+function normalPDF(x, mu, sigma) {
+    return (1 / (sigma * Math.sqrt(2 * Math.PI)))
+         * Math.exp(-0.5 * Math.pow((x - mu) / sigma, 2));
+}
+
+// zeichnen
+function draw() {
+    let n = parseInt(nSlider.value);
+    let p = parseFloat(pSlider.value);
+    let sigma = parseFloat(sigmaSlider.value);
+
+    nVal.innerHTML = n;
+    pVal.innerHTML = p.toFixed(2);
+    sigmaVal.innerHTML = sigma;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Binomialdaten
+    let binomData = binomialPMF(n, p);
+    let maxBinom = Math.max(...binomData);
+
+    // Achsen
+    ctx.beginPath();
+    ctx.moveTo(50, 350);
+    ctx.lineTo(850, 350);
+    ctx.stroke();
+
+    // Binomial zeichnen
+    ctx.fillStyle = "rgba(0,0,255,0.4)";
+    for (let k = 0; k <= n; k++) {
+        let x = 50 + k * (800 / n);
+        let h = binomData[k] * 300 / maxBinom;
+        ctx.fillRect(x, 350 - h, 800 / n, h);
+    }
+
+    // Normalverteilung zeichnen
+    let mu = n * p;
+    ctx.strokeStyle = "red";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+
+    let first = true;
+    for (let xpix = 0; xpix <= 800; xpix++) {
+        let k = (xpix / 800) * n;
+        let y = normalPDF(k, mu, sigma);
+        let ypix = 350 - y * 300 / normalPDF(mu, mu, sigma);
+
+        if (first) {
+            ctx.moveTo(50 + xpix, ypix);
+            first = false;
+        } else {
+            ctx.lineTo(50 + xpix, ypix);
+        }
+    }
+    ctx.stroke();
+}
+
+// Trigger redraw
+nSlider.oninput = draw;
+pSlider.oninput = draw;
+sigmaSlider.oninput = draw;
+
+// Start
+draw();
+</script>
+
+</body>
+</html>
