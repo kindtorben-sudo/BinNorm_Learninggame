@@ -1,145 +1,386 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<title>Binomial → Normal – Lernspiel</title>
-<style>
+  <meta charset="UTF-8">
+  <title>Übergang Binomialverteilung → Normalverteilung – SIG-X24</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
     body {
-        font-family: Arial, sans-serif;
-        background: #f4f4f4;
-        margin: 0;
-        padding: 20px;
+      font-family: system-ui, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f5f7fb;
+      color: #222;
     }
-    h1 { text-align: center; }
-    .sliderbox {
-        background: white; padding: 15px; margin: 20px auto;
-        border-radius: 10px; width: 900px;
-        box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    header {
+      background: #184e77;
+      color: white;
+      padding: 1rem 2rem;
     }
-    canvas { background: white; border: 1px solid #ccc; }
-    .valuebox { font-weight: bold; }
-</style>
+    header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+    header p {
+      margin: 0.2rem 0 0;
+      font-size: 0.9rem;
+    }
+    main {
+      padding: 1.5rem 2rem 3rem;
+      display: grid;
+      grid-template-columns: minmax(280px, 320px) minmax(400px, 1fr);
+      gap: 1.5rem;
+    }
+    .panel {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.07);
+      padding: 1rem 1.2rem;
+    }
+    h2 {
+      font-size: 1.1rem;
+      margin-top: 0;
+    }
+    .slider-group {
+      margin-bottom: 1rem;
+    }
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      margin-bottom: 0.3rem;
+    }
+    input[type=range] {
+      width: 100%;
+    }
+    .values {
+      font-size: 0.85rem;
+      background: #f0f3ff;
+      border-radius: 8px;
+      padding: 0.5rem 0.7rem;
+      margin-top: 0.7rem;
+      line-height: 1.5;
+    }
+    .values b {
+      font-family: "SF Mono", "Consolas", monospace;
+    }
+    .note {
+      font-size: 0.8rem;
+      color: #555;
+      margin-top: 0.5rem;
+    }
+    canvas {
+      max-height: 480px;
+    }
+    .explanation {
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+    .explanation ul {
+      padding-left: 1.1rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.45rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      margin-right: 0.4rem;
+    }
+    .badge.ok { background:#d1f2d5; color:#145c32; }
+    .badge.warn { background:#fff3cd; color:#8a6d1a; }
+    .badge.bad { background:#f8d7da; color:#842029; }
+  </style>
 </head>
 <body>
+<header>
+  <h1>Qualitätsprüfung an der SIG-X24 – Übergang Binomial → Normalverteilung</h1>
+  <p>Trinkpäckchen (200 ml) mit Füllkontrolle: Stichproben, Sigma-Regel und Normalverteilung verstehen.</p>
+</header>
 
-<h1>🎮 Übergang Binomial → Normalverteilung</h1>
-<p style="text-align:center;">Interaktive Simulation nach den Prinzipien des Lambacher Schweizer</p>
+<main>
+  <!-- Steuerung / Parameter -->
+  <section class="panel">
+    <h2>1. Einstellungen (Stichprobe der SIG-X24)</h2>
 
-<div class="sliderbox">
-    <label>Stichprobengröße n: <span id="nVal" class="valuebox">30</span></label><br>
-    <input type="range" min="5" max="200" value="30" id="nSlider">
+    <div class="slider-group">
+      <label>
+        Stichprobengröße <b>n</b> (Anzahl Päckchen)
+        <span id="nLabel"></span>
+      </label>
+      <input type="range" id="nSlider" min="10" max="400" step="10" value="50">
+    </div>
 
-    <br><br>
-    <label>Trefferwahrscheinlichkeit p: <span id="pVal" class="valuebox">0.5</span></label><br>
-    <input type="range" min="0.05" max="0.95" step="0.01" value="0.5" id="pSlider">
+    <div class="slider-group">
+      <label>
+        Trefferwahrscheinlichkeit <b>p</b> (Päckchen korrekt befüllt)
+        <span id="pLabel"></span>
+      </label>
+      <input type="range" id="pSlider" min="0.1" max="0.95" step="0.05" value="0.75">
+    </div>
 
-    <br><br>
-    <label>Sigma für Normalverteilung σ: <span id="sigmaVal" class="valuebox">5</span></label><br>
-    <input type="range" min="1" max="20" value="5" id="sigmaSlider">
-</div>
+    <div class="slider-group">
+      <label>
+        Sigma-Bereich <b>z</b> (z·σ um den Erwartungswert &mu;)
+        <span id="zLabel"></span>
+      </label>
+      <input type="range" id="zSlider" min="0.5" max="3" step="0.5" value="1">
+    </div>
 
-<canvas id="canvas" width="900" height="400"></canvas>
+    <div class="values" id="paramBox">
+      <!-- Wird per JS gefüllt -->
+    </div>
+
+    <p class="note">
+      Kontext SIG-X24: <br>
+      &bullet; <b>n</b>: Anzahl entnommener Trinkpäckchen aus der Tagesproduktion (40 000 Stück).<br>
+      &bullet; <b>p</b>: Wahrscheinlichkeit, dass ein Päckchen „OK“ (Füllmenge im Toleranzbereich) ist.<br>
+      &bullet; <b>X</b>: Zufallsgröße „Anzahl korrekter Päckchen in der Stichprobe“.<br>
+      &bullet; Bei großem <b>n</b> und passendem <b>p</b> nähert sich die Balkenform (Binomial) der Glockenkurve (Normalverteilung) an.
+    </p>
+  </section>
+
+  <!-- Diagramm + Erklärung -->
+  <section class="panel">
+    <h2>2. Binomialverteilung &amp; Normalverteilung</h2>
+    <canvas id="chart"></canvas>
+
+    <div class="values" id="sigmaBox">
+      <!-- wird mit Zahlen zur Sigma-Regel gefüllt -->
+    </div>
+
+    <div class="explanation">
+      <h2>3. Was siehst du hier?</h2>
+      <ul>
+        <li>
+          Die <b>Balken</b> zeigen die <b>Binomialverteilung</b>:
+          <br><b>P(X = k)</b> – Wahrscheinlichkeit, dass in der Stichprobe genau <b>k</b> Päckchen korrekt befüllt sind.
+        </li>
+        <li>
+          Die <b>Kurve</b> zeigt die <b>Normalverteilung</b> mit denselben Parametern
+          &mu; und &sigma;. Sie ist ein <b>stetiges</b> Modell für die
+          Grundgesamtheit („alle möglichen Stichprobenergebnisse“).
+        </li>
+        <li>
+          Der farbig hinterlegte Bereich entspricht dem gewählten <b>&mu; &plusmn; z·&sigma;</b>-Intervall
+          (Sigma-Regel). Hier liegen – je nach <b>z</b> – etwa 68 %, 95 % oder 99,7 % der
+          Normalverteilung.
+        </li>
+      </ul>
+      <p>
+        Unterschied diskret ↔ stetig:
+        In der Binomialverteilung geht es nur um „OK / nicht OK“ in <b>X = 0,1,2,…,n</b>.
+        Bei der Normalverteilung modellieren wir dagegen die <b>tatsächlichen ml-Werte</b>
+        der Füllmenge. Statt nur zu zählen, wie viele Päckchen OK sind, interessiert uns:
+        <i>Wie verteilen sich die Füllmengen um 200 ml?</i>
+      </p>
+    </div>
+  </section>
+</main>
 
 <script>
-// Canvas initialisieren
-const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d");
+  // Hilfsfunktionen ----------------------------------
 
-// HTML Steuerelemente
-const nSlider = document.getElementById("nSlider");
-const pSlider = document.getElementById("pSlider");
-const sigmaSlider = document.getElementById("sigmaSlider");
-const nVal = document.getElementById("nVal");
-const pVal = document.getElementById("pVal");
-const sigmaVal = document.getElementById("sigmaVal");
+  // Rekursive Berechnung der Binomialverteilung:
+  // P(X=0) = (1-p)^n
+  // P(X=k) = P(X=k-1) * ( (n-k+1)/k ) * (p/(1-p))
+  function computeBinomialPMF(n, p) {
+    const q = 1 - p;
+    const pmf = new Array(n + 1).fill(0);
+    let pk = Math.pow(q, n); // k = 0
+    pmf[0] = pk;
 
-// Binomialkoeffizient
-function binom(n, k) {
-    if (k < 0 || k > n) return 0;
-    let coeff = 1;
-    for (let i = 1; i <= k; i++) {
-        coeff *= (n - (k - i));
-        coeff /= i;
+    for (let k = 1; k <= n; k++) {
+      pk = pk * ( (n - k + 1) / k ) * (p / q);
+      pmf[k] = pk;
     }
-    return coeff;
-}
+    return pmf;
+  }
 
-// Binomial-PMF
-function binomialPMF(n, p) {
-    let data = [];
-    for (let k = 0; k <= n; k++) {
-        let prob = binom(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k);
-        data.push(prob);
+  function normalPDF(x, mu, sigma) {
+    const coeff = 1 / (sigma * Math.sqrt(2 * Math.PI));
+    const exponent = -Math.pow(x - mu, 2) / (2 * sigma * sigma);
+    return coeff * Math.exp(exponent);
+  }
+
+  // Numerische Approximation der Normal-Wahrscheinlichkeit für ein Intervall [a,b]
+  function normalProbInterval(mu, sigma, a, b, steps = 400) {
+    const width = (b - a) / steps;
+    let area = 0;
+    for (let i = 0; i < steps; i++) {
+      const xMid = a + (i + 0.5) * width;
+      area += normalPDF(xMid, mu, sigma) * width;
     }
-    return data;
-}
+    return area;
+  }
 
-// Normaldichte (Lambacher Schweizer)
-function normalPDF(x, mu, sigma) {
-    return (1 / (sigma * Math.sqrt(2 * Math.PI)))
-         * Math.exp(-0.5 * Math.pow((x - mu) / sigma, 2));
-}
-
-// zeichnen
-function draw() {
-    let n = parseInt(nSlider.value);
-    let p = parseFloat(pSlider.value);
-    let sigma = parseFloat(sigmaSlider.value);
-
-    nVal.innerHTML = n;
-    pVal.innerHTML = p.toFixed(2);
-    sigmaVal.innerHTML = sigma;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Binomialdaten
-    let binomData = binomialPMF(n, p);
-    let maxBinom = Math.max(...binomData);
-
-    // Achsen
-    ctx.beginPath();
-    ctx.moveTo(50, 350);
-    ctx.lineTo(850, 350);
-    ctx.stroke();
-
-    // Binomial zeichnen
-    ctx.fillStyle = "rgba(0,0,255,0.4)";
-    for (let k = 0; k <= n; k++) {
-        let x = 50 + k * (800 / n);
-        let h = binomData[k] * 300 / maxBinom;
-        ctx.fillRect(x, 350 - h, 800 / n, h);
+  function sumBinomialRange(pmf, a, b) {
+    let s = 0;
+    const n = pmf.length - 1;
+    const from = Math.max(0, Math.floor(a));
+    const to = Math.min(n, Math.ceil(b));
+    for (let k = from; k <= to; k++) {
+      s += pmf[k];
     }
+    return s;
+  }
 
-    // Normalverteilung zeichnen
-    let mu = n * p;
-    ctx.strokeStyle = "red";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
+  // DOM-Elemente -------------------------------------
+  const nSlider = document.getElementById('nSlider');
+  const pSlider = document.getElementById('pSlider');
+  const zSlider = document.getElementById('zSlider');
 
-    let first = true;
-    for (let xpix = 0; xpix <= 800; xpix++) {
-        let k = (xpix / 800) * n;
-        let y = normalPDF(k, mu, sigma);
-        let ypix = 350 - y * 300 / normalPDF(mu, mu, sigma);
+  const nLabel = document.getElementById('nLabel');
+  const pLabel = document.getElementById('pLabel');
+  const zLabel = document.getElementById('zLabel');
 
-        if (first) {
-            ctx.moveTo(50 + xpix, ypix);
-            first = false;
-        } else {
-            ctx.lineTo(50 + xpix, ypix);
+  const paramBox = document.getElementById('paramBox');
+  const sigmaBox = document.getElementById('sigmaBox');
+
+  // Chart initialisieren -----------------------------
+  const ctx = document.getElementById('chart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          type: 'bar',
+          label: 'Binomial: P(X = k)',
+          backgroundColor: 'rgba(24, 78, 119, 0.4)',
+          borderColor: 'rgba(24, 78, 119, 0.9)',
+          borderWidth: 1,
+          data: []
+        },
+        {
+          type: 'line',
+          label: 'Normalapproximation',
+          borderColor: '#e67e22',
+          borderWidth: 2,
+          fill: false,
+          pointRadius: 0,
+          data: []
+        },
+        {
+          type: 'bar',
+          label: 'Bereich μ ± z·σ (Binomial)',
+          backgroundColor: 'rgba(46, 204, 113, 0.4)',
+          borderWidth: 0,
+          data: []
         }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        x: {
+          title: {
+            display: true,
+            text: 'k = Anzahl korrekt befüllter Trinkpäckchen in der Stichprobe'
+          }
+        },
+        y: {
+          title: {
+            display: true,
+            text: 'P(X = k) bzw. φμ,σ(x)'
+          },
+          beginAtZero: true
+        }
+      },
+      plugins: {
+        legend: {
+          position: 'top'
+        },
+        tooltip: {
+          callbacks: {
+            label: function(context) {
+              const label = context.dataset.label || '';
+              return label + ': ' + context.raw.toFixed(4);
+            }
+          }
+        }
+      }
     }
-    ctx.stroke();
-}
+  });
 
-// Trigger redraw
-nSlider.oninput = draw;
-pSlider.oninput = draw;
-sigmaSlider.oninput = draw;
+  // Hauptupdate --------------------------------------
+  function update() {
+    const n = parseInt(nSlider.value);
+    const p = parseFloat(pSlider.value);
+    const z = parseFloat(zSlider.value);
+    const q = 1 - p;
 
-// Start
-draw();
+    nLabel.textContent = 'n = ' + n;
+    pLabel.textContent = 'p = ' + p.toFixed(2) + '  (q = ' + q.toFixed(2) + ')';
+    zLabel.textContent = 'z = ' + z.toFixed(1);
+
+    // Parameter
+    const mu = n * p;
+    const sigma = Math.sqrt(n * p * q);
+
+    // Binomial-PMF
+    const pmf = computeBinomialPMF(n, p);
+    const labels = Array.from({length: n+1}, (_, k) => k);
+
+    // Normal-Approximation an ganzzahligen k
+    const normalData = labels.map(k => normalPDF(k, mu, sigma));
+
+    // Sigma-Bereich
+    const lower = mu - z * sigma;
+    const upper = mu + z * sigma;
+
+    const sigmaHighlight = pmf.map((prob, k) => {
+      return (k >= lower && k <= upper) ? prob : 0;
+    });
+
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = pmf;
+    chart.data.datasets[1].data = normalData;
+    chart.data.datasets[2].data = sigmaHighlight;
+    chart.update();
+
+    // Wahrscheinlichkeiten im μ±zσ-Bereich
+    const P_binom = sumBinomialRange(pmf, lower, upper);
+    const P_norm  = normalProbInterval(mu, sigma, lower, upper);
+
+    // Bedingungen für Normalapproximation (Lambacher / de Moivre–Laplace)
+    const sigmaOK = sigma > 3;
+    const laplaceOK = (n * p > 5) && (n * q > 5);
+
+    paramBox.innerHTML = `
+      <b>Binomialverteilung</b>: X ~ B(n, p)<br>
+      &mu; = n·p = <b>${mu.toFixed(2)}</b><br>
+      &sigma; = √(n·p·q) = <b>${sigma.toFixed(2)}</b><br>
+      n·p = ${ (n*p).toFixed(1) },   n·q = ${ (n*q).toFixed(1) }<br>
+      <span class="badge ${laplaceOK ? 'ok':'bad'}">Laplace-Bedingung: n·p &gt; 5 und n·(1-p) &gt; 5</span>
+      <span class="badge ${sigmaOK ? 'ok':'warn'}">&sigma; &gt; 3 ?</span>
+      <br><br>
+      <b>Normalverteilung</b>: X ≈ N(&mu;, &sigma;) mit denselben &mu; und &sigma;.
+    `;
+
+    const diff = Math.abs(P_binom - P_norm);
+    const relErr = (P_binom > 0) ? diff / P_binom * 100 : 0;
+
+    sigmaBox.innerHTML = `
+      <b>Sigma-Regel im Spiel:</b><br>
+      Gewählter Bereich: &mu; ± z·&sigma; = ${mu.toFixed(2)} ± ${z.toFixed(1)}·${sigma.toFixed(2)}
+      ≈ [${lower.toFixed(1)} ; ${upper.toFixed(1)}]<br>
+      Binomial: P(&mu; ± z·&sigma;) ≈ <b>${(P_binom*100).toFixed(2)} %</b><br>
+      Normal: P(&mu; ± z·&sigma;) ≈ <b>${(P_norm*100).toFixed(2)} %</b><br>
+      Abweichung: ≈ ${relErr.toFixed(2)} %<br>
+      <span class="note">
+        Orientierung: z = 1 → ca. 68 %, z = 2 → ca. 95 %, z = 3 → ca. 99,7 % (Normalverteilung).
+        Je größer n und je „symmetrischer“ (p ≈ 0,5), desto besser passt die Glockenkurve
+        zur Binomialverteilung der SIG-X24-Stichprobe.
+      </span>
+    `;
+  }
+
+  nSlider.addEventListener('input', update);
+  pSlider.addEventListener('input', update);
+  zSlider.addEventListener('input', update);
+
+  // Start
+  update();
 </script>
-
 </body>
 </html>
